@@ -1,0 +1,52 @@
+name: Publish FlightDeck Aerial to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode PNG app icons
+        run: |
+          for n in icon-192 icon-512 icon-maskable-512 apple-touch-icon; do
+            base64 -d "icons-b64/$n.png.b64" > "$n.png"
+          done
+          sha256sum icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png
+      - name: Push the site to gh-pages
+        run: |
+          rm -rf /tmp/site && mkdir -p /tmp/site
+          for f in index.html 404.html manifest.webmanifest favicon.svg robots.txt sw.js .nojekyll icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png; do
+            cp "$f" /tmp/site/
+          done
+          cp -r assets quote pilots safety privacy privacy-policy /tmp/site/
+          cd /tmp/site
+          find . -type f | sort
+          git init -q -b gh-pages
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Built FlightDeck Aerial site"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+      - name: Enable GitHub Pages from gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="https://api.github.com/repos/${{ github.repository }}/pages"
+          code=$(curl -sS -o /tmp/pages-post.json -w "%{http_code}" -X POST "$api" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -d '{"source":{"branch":"gh-pages","path":"/"}}')
+          echo "POST pages -> $code"; cat /tmp/pages-post.json; echo
+          code=$(curl -sS -o /tmp/pages-get.json -w "%{http_code}" "$api" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          echo "GET pages -> $code"; cat /tmp/pages-get.json; echo
+          if [ "$code" != "200" ]; then
+            echo "GitHub Pages is not enabled yet. Enable it in Settings -> Pages (branch gh-pages, folder /)."
+          fi
