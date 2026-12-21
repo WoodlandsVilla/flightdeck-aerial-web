@@ -29,7 +29,7 @@ jobs:
       - name: Assemble site
         run: |
           rm -rf /tmp/site && mkdir -p /tmp/site
-          for f in index.html 404.html manifest.webmanifest favicon.svg robots.txt sw.js .nojekyll icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png; do
+          for f in index.html 404.html manifest.webmanifest favicon.svg robots.txt sw.js .nojekyll CNAME icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png; do
             cp "$f" /tmp/site/
           done
           cp -r assets quote pilots safety privacy privacy-policy signin account owner /tmp/site/
