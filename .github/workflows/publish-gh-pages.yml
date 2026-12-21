@@ -6,11 +6,12 @@ on:
 permissions:
   contents: write
   pages: write
+  id-token: write
 concurrency:
   group: gh-pages
   cancel-in-progress: false
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,16 +20,23 @@ jobs:
           for n in icon-192 icon-512 icon-maskable-512 apple-touch-icon; do
             base64 -d "icons-b64/$n.png.b64" > "$n.png"
           done
-          sha256sum icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png
-      - name: Push the site to gh-pages
+      - name: Commit decoded icons to main
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png
+          if git diff --cached --quiet; then echo "icons already committed"; else git commit -q -m "Add decoded PNG app icons"; git push -q origin HEAD:main; fi
+      - name: Assemble site
         run: |
           rm -rf /tmp/site && mkdir -p /tmp/site
           for f in index.html 404.html manifest.webmanifest favicon.svg robots.txt sw.js .nojekyll icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png; do
             cp "$f" /tmp/site/
           done
           cp -r assets quote pilots safety privacy privacy-policy /tmp/site/
+          find /tmp/site -type f | sort
+      - name: Push the site to gh-pages
+        run: |
           cd /tmp/site
-          find . -type f | sort
           git init -q -b gh-pages
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
@@ -36,6 +44,7 @@ jobs:
           git commit -q -m "Built FlightDeck Aerial site"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
       - name: Enable GitHub Pages from gh-pages
+        id: enable
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -43,10 +52,45 @@ jobs:
           code=$(curl -sS -o /tmp/pages-post.json -w "%{http_code}" -X POST "$api" \
             -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             -d '{"source":{"branch":"gh-pages","path":"/"}}')
-          echo "POST pages -> $code"; cat /tmp/pages-post.json; echo
+          echo "POST pages (branch) -> $code"; cat /tmp/pages-post.json; echo
+          if [ "$code" = "403" ]; then
+            code=$(curl -sS -o /tmp/pages-post2.json -w "%{http_code}" -X POST "$api" \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              -d '{"build_type":"workflow"}')
+            echo "POST pages (workflow) -> $code"; cat /tmp/pages-post2.json; echo
+          fi
           code=$(curl -sS -o /tmp/pages-get.json -w "%{http_code}" "$api" \
             -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
           echo "GET pages -> $code"; cat /tmp/pages-get.json; echo
-          if [ "$code" != "200" ]; then
-            echo "GitHub Pages is not enabled yet. Enable it in Settings -> Pages (branch gh-pages, folder /)."
+          if [ "$code" = "200" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            python3 -c "import json;print('build_type', json.load(open('/tmp/pages-get.json')).get('build_type'))"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Upload Pages artifact
+        if: steps.enable.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/site
+  deploy:
+    needs: build
+    if: needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check Pages is enabled
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(curl -sS -o /tmp/p.json -w "%{http_code}" "https://api.github.com/repos/${{ github.repository }}/pages" -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          echo "GET pages -> $code"; cat /tmp/p.json; echo
+          bt=$(python3 -c "import json;print(json.load(open('/tmp/p.json')).get('build_type',''))" 2>/dev/null || echo "")
+          if [ "$code" = "200" ] && [ "$bt" = "workflow" ]; then echo "deploy=true" >> "$GITHUB_OUTPUT"; else echo "deploy=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Deploy with GitHub Actions Pages
+        id: deployment
+        if: steps.check.outputs.deploy == 'true'
+        uses: actions/deploy-pages@v4
