@@ -1,0 +1,44 @@
+{
+  "id": "./",
+  "name": "FlightDeck Aerial",
+  "short_name": "FlightDeck",
+  "description": "FlightDeck Aerial by Source4Supply. One app. Every aerial option. Choose your flight type. We match the pilot.",
+  "lang": "en-GB",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0b1f3a",
+  "background_color": "#0b1f3a",
+  "categories": [
+    "business",
+    "travel",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
