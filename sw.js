@@ -38,7 +38,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       try {
         const response = await fetch(request)
-        if (response.ok) {
+        const type = response.headers.get("content-type") || ""
+        // Only keep HTML app pages as the offline shell, so opening a PDF guide does not replace the home page.
+        if (response.ok && type.includes("text/html") && !url.pathname.includes("/guides/")) {
           const cache = await caches.open(CACHE)
           cache.put(BASE, response.clone())
         }

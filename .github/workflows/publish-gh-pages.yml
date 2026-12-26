@@ -33,6 +33,11 @@ jobs:
             cp "$f" /tmp/site/
           done
           cp -r assets quote pilots safety privacy privacy-policy signin account owner /tmp/site/
+          if [ -f guides-b64/FlightDeck-Aerial-Roles-Workflow.pdf.b64 ]; then
+            mkdir -p /tmp/site/guides
+            base64 -d guides-b64/FlightDeck-Aerial-Roles-Workflow.pdf.b64 > /tmp/site/guides/FlightDeck-Aerial-Roles-Workflow.pdf
+          fi
+          if [ -d guides ]; then cp -r guides /tmp/site/; fi
           find /tmp/site -type f | sort
       - name: Push the site to gh-pages
         run: |
