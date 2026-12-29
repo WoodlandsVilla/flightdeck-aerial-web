@@ -37,6 +37,10 @@ jobs:
             mkdir -p /tmp/site/guides
             base64 -d guides-b64/FlightDeck-Aerial-Roles-Workflow.pdf.b64 > /tmp/site/guides/FlightDeck-Aerial-Roles-Workflow.pdf
           fi
+          if [ -f guides-b64/flightdeck-aerial-user-manual.pdf.b64 ]; then
+            mkdir -p /tmp/site/guides
+            base64 -d guides-b64/flightdeck-aerial-user-manual.pdf.b64 > /tmp/site/guides/flightdeck-aerial-user-manual.pdf
+          fi
           if [ -d guides ]; then cp -r guides /tmp/site/; fi
           find /tmp/site -type f | sort
       - name: Push the site to gh-pages
